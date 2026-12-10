@@ -1,0 +1,56 @@
+name: Windows テストとexe作成
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 日本語OCR機能を追加（Windows標準OCRの動作確認用）
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Get-WindowsCapability -Online -Name "Language.OCR~~~ja-JP*" | Add-WindowsCapability -Online
+          Get-WindowsCapability -Online -Name "Language.OCR*" | Where-Object State -eq Installed | Format-Table Name,State
+
+      - name: ライブラリのインストール
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest pyinstaller
+
+      - name: テスト
+        run: python -m pytest -v -rs tests
+
+      - name: exe作成
+        shell: cmd
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name PiiMasker ^
+            --add-data "pii_masker\default_rules.json;pii_masker" ^
+            --collect-submodules winrt app.py
+          mkdir dist\PiiMasker\templates
+          copy /y README.md dist\PiiMasker\
+          copy /y pii_masker\default_rules.json dist\PiiMasker\rules.json
+
+      - name: exe版の起動確認（テンプレートのみの処理）
+        shell: pwsh
+        run: |
+          python tests/make_dummy.py
+          python -c "import json;json.dump({'name':'t','regions':[{'x':0.1,'y':0.1,'w':0.2,'h':0.05}]},open('dist/PiiMasker/templates/t.json','w'))"
+          $p = Start-Process dist\PiiMasker\PiiMasker.exe -ArgumentList "image","dummy_screen.png","--no-ocr","--template","t","--out","exe_out" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "exe exit code $($p.ExitCode)" }
+          if (-not (Test-Path exe_out\dummy_screen_masked.png)) { throw "出力がありません" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PiiMasker-windows
+          path: dist/PiiMasker
+          retention-days: 30

@@ -26,7 +26,10 @@ class Detection:
 
 
 def load_rules(path: str | Path | None = None) -> dict:
-    with open(path or DEFAULT_RULES_PATH, encoding="utf-8") as f:
+    """path 省略時は、アプリのフォルダの rules.json（あれば）→ 標準ルール の順で読む。"""
+    from .paths import rules_path
+
+    with open(path or rules_path(), encoding="utf-8") as f:
         return json.load(f)
 
 

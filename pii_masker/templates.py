@@ -9,8 +9,9 @@ import json
 from pathlib import Path
 
 from .detect import Box, Detection
+from .paths import template_dir
 
-TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
+TEMPLATE_DIR = template_dir()
 
 
 def list_templates(folder: Path = TEMPLATE_DIR) -> list[str]:
