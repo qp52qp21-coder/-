@@ -56,3 +56,19 @@ def test_email_and_honorific():
 def test_no_detection_on_plain_ui_text():
     ws = chars("検索条件を入力してください", 0, 0)
     assert Detector().detect(ws) == []
+
+
+def test_label_inside_word_is_not_label():
+    """画面タイトル「受信メール」の下の本文を、項目「メール」の列として塗らない。"""
+    title = chars("受信メール", 0, 0)
+    body = chars("先日の件でご連絡しました", 0, 40)
+    dets = Detector().detect(title + body)
+    assert not any(covered(dets, w) for w in body)
+
+
+def test_broken_email_and_named_sender():
+    """OCRで項目名やピリオドが崩れても、差出人の名前とアドレスを塗る。"""
+    ws = [Word("EWA:", 0, 0, 60, 20)] + chars("見本花子", 70, 0)
+    ws += [Word("<hanako.mihon@exampleJD>", 160, 0, 460, 20)]
+    dets = Detector().detect(ws)
+    assert all(covered(dets, w) for w in ws[1:])

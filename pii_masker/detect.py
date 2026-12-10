@@ -170,6 +170,9 @@ def _find_labels(text: str, compiled) -> list[tuple[int, int, str]]:
         for m in pat.finditer(text):
             if any(taken[m.start():m.end()]):
                 continue
+            # 「受信メール」の「メール」のような語の一部は項目名とみなさない
+            if m.start() > 0 and text[m.start() - 1] not in _SEPARATORS + "　[［【(（<＜":
+                continue
             for i in range(m.start(), m.end()):
                 taken[i] = True
             found.append((m.start(), m.end(), name))
